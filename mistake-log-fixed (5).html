@@ -1,0 +1,1445 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl" class="dark">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>سجل الأخطاء | بنك مراجعة الثانوية العامة</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- KaTeX for Math/Physics Equations -->
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.css">
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/katex.min.js"></script>
+    <script defer src="https://cdn.jsdelivr.net/npm/katex@0.16.9/dist/contrib/auto-render.min.js"></script>
+    <!-- Font Awesome Icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css">
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'sans-serif'],
+                    },
+                    colors: {
+                        pitch: '#000000',
+                        surface: '#0d0d12',
+                        card: '#14141c',
+                        borderline: '#1f1f2b',
+                        cyanGlow: '#00ABB6',
+                        neonBlue: '#007DFF',
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            background-color: #000000;
+            color: #e5e7eb;
+            font-family: 'Cairo', sans-serif;
+            overflow-x: hidden;
+        }
+        /* Subtle glowing scrollbars */
+        ::-webkit-scrollbar { width: 6px; height: 6px; }
+        ::-webkit-scrollbar-track { background: #0d0d12; }
+        ::-webkit-scrollbar-thumb { background: #1f1f2b; border-radius: 999px; }
+        ::-webkit-scrollbar-thumb:hover { background: #00ABB6; }
+
+        /* Neon glow utilities */
+        .glow-cyan { box-shadow: 0 0 18px rgba(0, 171, 182, 0.25); }
+        .glow-blue { box-shadow: 0 0 22px rgba(0, 125, 255, 0.3); }
+        .glow-btn {
+            background: linear-gradient(135deg, #00ABB6 0%, #007DFF 100%);
+            box-shadow: 0 0 20px rgba(0, 171, 182, 0.35);
+            transition: all 0.25s ease;
+        }
+        .glow-btn:hover {
+            box-shadow: 0 0 28px rgba(0, 125, 255, 0.55);
+            transform: translateY(-1px);
+        }
+        .glow-border:focus-within {
+            border-color: #00ABB6;
+            box-shadow: 0 0 0 1px rgba(0, 171, 182, 0.4), 0 0 14px rgba(0, 171, 182, 0.15);
+        }
+
+        /* Ensure KaTeX math renders LTR cleanly inside RTL text */
+        .katex, .katex-display {
+            direction: ltr;
+            unicode-bidi: isolate;
+        }
+        .katex-display {
+            overflow-x: auto;
+            overflow-y: hidden;
+            padding: 0.5rem 0;
+        }
+        .math-content {
+            line-height: 1.9;
+        }
+
+        /* Fade / slide animations */
+        @keyframes fadeSlideUp {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+        .animate-reveal { animation: fadeSlideUp 0.3s ease forwards; }
+
+        /* Spinner */
+        .spinner {
+            border: 3px solid rgba(0, 171, 182, 0.2);
+            border-top-color: #00ABB6;
+            border-radius: 50%;
+            width: 22px;
+            height: 22px;
+            animation: spin 0.7s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* Fullscreen Image Lightbox */
+        #image-lightbox img {
+            max-width: 100vw;
+            width: 100%;
+            height: auto;
+            object-fit: contain;
+        }
+        .question-img-thumb {
+            cursor: zoom-in;
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .question-img-thumb:hover {
+            transform: scale(1.01);
+            box-shadow: 0 0 18px rgba(0, 171, 182, 0.25);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-pitch text-gray-100 antialiased selection:bg-cyanGlow/30 selection:text-white">
+
+    <!-- Toast Notification Container -->
+    <div id="toast-container" class="fixed top-4 left-4 z-50 flex flex-col gap-2 max-w-xs w-full pointer-events-none"></div>
+
+    <!-- Fullscreen Landscape-Friendly Image Lightbox -->
+    <div id="image-lightbox" class="fixed inset-0 z-50 hidden flex-col bg-black/95 backdrop-blur-md">
+        <div class="flex items-center justify-between px-4 py-3 border-b border-borderline bg-surface/90 shrink-0">
+            <span class="text-xs font-bold text-gray-300 flex items-center gap-2">
+                <i class="fa-solid fa-magnifying-glass-plus text-cyanGlow"></i> عرض الصورة بملء الشاشة
+            </span>
+            <button id="btn-close-lightbox" class="px-4 py-1.5 rounded-xl bg-card border border-borderline hover:border-red-500/60 hover:text-red-400 text-white text-xs font-bold transition flex items-center gap-1.5">
+                <i class="fa-solid fa-xmark"></i> إغلاق
+            </button>
+        </div>
+        <div id="lightbox-backdrop" class="flex-1 overflow-auto flex items-center justify-center p-2 sm:p-4">
+            <img id="lightbox-img" src="" alt="صورة السؤال" class="rounded-xl bg-white shadow-2xl">
+        </div>
+    </div>
+
+    <div id="crop-modal" class="hidden" style="position:fixed;inset:0;z-index:60;background:#000;overflow:auto;padding:20px;text-align:center">
+        <p style="color:#fff;margin-bottom:12px">اسحب الزوايا، أو حرك المربع من النص</p>
+        <div id="crop-area" dir="ltr" style="position:relative;display:inline-block;user-select:none">
+            <canvas id="crop-canvas" style="display:block;max-width:100%;max-height:60vh"></canvas>
+            <div style="position:absolute;inset:0;overflow:hidden;pointer-events:none"><div id="crop-shade" style="position:absolute;box-shadow:0 0 0 9999px rgba(0,0,0,.6)"></div></div>
+            <div id="crop-rect" style="position:absolute;border:2px solid #fff;touch-action:none;cursor:move"><span data-h="nw" style="position:absolute;left:-16px;top:-16px;width:32px;height:32px;border-radius:50%;background:#00ABB6;border:3px solid #fff;box-sizing:border-box"></span><span data-h="ne" style="position:absolute;right:-16px;top:-16px;width:32px;height:32px;border-radius:50%;background:#00ABB6;border:3px solid #fff;box-sizing:border-box"></span><span data-h="sw" style="position:absolute;left:-16px;bottom:-16px;width:32px;height:32px;border-radius:50%;background:#00ABB6;border:3px solid #fff;box-sizing:border-box"></span><span data-h="se" style="position:absolute;right:-16px;bottom:-16px;width:32px;height:32px;border-radius:50%;background:#00ABB6;border:3px solid #fff;box-sizing:border-box"></span></div>
+        </div>
+        <div style="color:#fff;margin-top:20px">
+            <button type="button" id="crop-rotate" class="px-4 py-2 rounded-xl bg-card border border-borderline text-white">تدوير 90°</button>
+            <div style="margin-top:10px">ظبط الميل: <span id="crop-deg">0</span>°</div>
+            <input id="crop-angle" type="range" min="-45" max="45" value="0" dir="ltr" style="width:100%;max-width:320px">
+        </div>
+        <div style="display:flex;gap:10px;justify-content:center;margin-top:12px">
+            <button type="button" id="crop-ok" class="px-6 py-2 rounded-xl glow-btn text-white font-bold">قص</button>
+            <button type="button" id="crop-skip" class="px-6 py-2 rounded-xl bg-card border border-borderline text-white">من غير قص</button>
+        </div>
+    </div>
+
+    <!-- Custom Confirm Modal -->
+    <div id="confirm-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/80 backdrop-blur-sm p-4">
+        <div class="bg-card border border-borderline rounded-2xl p-6 max-w-sm w-full shadow-2xl animate-reveal">
+            <h3 id="confirm-title" class="text-lg font-bold text-white mb-2">تأكيد الحذف</h3>
+            <p id="confirm-message" class="text-sm text-gray-400 mb-6">هل أنت متأكد من حذف هذا السؤال نهائياً؟</p>
+            <div class="flex gap-3 justify-end">
+                <button id="confirm-cancel" class="px-4 py-2 rounded-xl bg-surface border border-borderline text-gray-300 hover:bg-borderline text-sm font-medium transition">إلغاء</button>
+                <button id="confirm-ok" class="px-4 py-2 rounded-xl bg-red-600/90 hover:bg-red-500 text-white text-sm font-bold transition">نعم، احذف</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ==================== MAIN APP ==================== -->
+    <div id="app-screen" class="min-h-screen flex flex-col">
+
+        <!-- Sticky Header & Stats Bar -->
+        <header class="sticky top-0 z-30 bg-surface/90 backdrop-blur-md border-b border-borderline">
+            <div class="max-w-5xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+                <!-- Brand -->
+                <div class="flex items-center gap-3">
+                    <div class="w-10 h-10 rounded-xl bg-card border border-cyanGlow/40 flex items-center justify-center text-cyanGlow glow-cyan">
+                        <i class="fa-solid fa-brain text-lg"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-lg font-extrabold text-white leading-tight">سجل الأخطاء</h1>
+                    </div>
+                </div>
+
+                <!-- Compact Stats -->
+                <div class="flex items-center gap-2 sm:gap-3 text-xs">
+                    <div class="px-3 py-1.5 rounded-xl bg-card border border-borderline flex items-center gap-2">
+                        <span class="text-gray-400">الإجمالي:</span>
+                        <span id="stat-total" class="font-bold text-white">0</span>
+                    </div>
+                    <div class="px-3 py-1.5 rounded-xl bg-card border border-cyanGlow/30 flex items-center gap-2">
+                        <span class="text-gray-400">تم إتقانها:</span>
+                        <span id="stat-mastered" class="font-bold text-cyanGlow">0</span>
+                    </div>
+                    <div class="px-3 py-1.5 rounded-xl bg-card border border-neonBlue/30 flex items-center gap-2">
+                        <span class="text-gray-400">مراجعة:</span>
+                        <span id="stat-pending" class="font-bold text-neonBlue">0</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Main Navigation Tabs -->
+            <div class="max-w-5xl mx-auto px-4 flex gap-2 overflow-x-auto pb-2.5 pt-1">
+                <button data-view="bank" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap flex items-center gap-2 transition bg-cyanGlow/15 text-cyanGlow border border-cyanGlow/40">
+                    <i class="fa-solid fa-layer-group"></i> بنك الأخطاء
+                </button>
+                <button data-view="add" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap flex items-center gap-2 transition bg-card text-gray-400 border border-borderline hover:text-white">
+                    <i class="fa-solid fa-plus"></i> إضافة سؤال
+                </button>
+                <button data-view="practice" class="nav-tab px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap flex items-center gap-2 transition bg-card text-gray-400 border border-borderline hover:text-white">
+                    <i class="fa-solid fa-bolt"></i> وضع المراجعة
+                </button>
+            </div>
+        </header>
+
+        <!-- Content Container -->
+        <main class="flex-1 max-w-5xl w-full mx-auto px-4 py-6">
+
+            <!-- ========== VIEW 1: MISTAKE BANK ========== -->
+            <section id="view-bank" class="space-y-5">
+            <div class="flex gap-2 mb-4">
+                <button type="button" id="btn-backup" class="flex-1 py-2.5 rounded-xl bg-card border border-cyanGlow/40 text-cyanGlow text-sm font-bold">حفظ نسخة احتياطية</button>
+                <button type="button" id="btn-restore" class="flex-1 py-2.5 rounded-xl bg-card border border-cyanGlow/40 text-cyanGlow text-sm font-bold">استرجاع نسخة</button>
+                <input type="file" id="restore-input" class="hidden">
+            </div>
+                <!-- Subject Filter Pills -->
+                <div class="flex flex-wrap items-center justify-between gap-3">
+                    <div id="subject-filters" class="flex gap-2 overflow-x-auto pb-1 w-full sm:w-auto">
+                        <button data-subject="الكل" class="subj-filter px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-neonBlue/20 text-neonBlue border border-neonBlue/40">الكل</button>
+                        <button data-subject="الرياضيات" class="subj-filter px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-card text-gray-400 border border-borderline hover:text-white">الرياضيات</button>
+                        <button data-subject="الفيزياء" class="subj-filter px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-card text-gray-400 border border-borderline hover:text-white">الفيزياء</button>
+                        <button data-subject="الكيمياء" class="subj-filter px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-card text-gray-400 border border-borderline hover:text-white">الكيمياء</button>
+                        <button data-subject="اللغة العربية" class="subj-filter px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-card text-gray-400 border border-borderline hover:text-white">اللغة العربية</button>
+                        <button data-subject="اللغة الإنجليزية" class="subj-filter px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-card text-gray-400 border border-borderline hover:text-white">اللغة الإنجليزية</button>
+                    </div>
+
+                    <!-- Status Filter -->
+                    <select id="status-filter" class="bg-card border border-borderline rounded-xl px-3 py-1.5 text-xs font-semibold text-gray-200 focus:outline-none focus:border-cyanGlow">
+                        <option value="all">كل الحالات</option>
+                        <option value="review">بحاجة لمراجعة</option>
+                        <option value="mastered">تم الإتقان</option>
+                    </select>
+                </div>
+
+                <!-- Mistakes Grid -->
+                <div id="mistakes-list" class="grid grid-cols-1 md:grid-cols-2 gap-4"></div>
+
+                <!-- Empty State -->
+                <div id="bank-empty" class="hidden text-center py-16 bg-surface border border-borderline rounded-3xl">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-card border border-borderline flex items-center justify-center text-gray-600 text-2xl mb-4">
+                        <i class="fa-solid fa-folder-open"></i>
+                    </div>
+                    <h3 class="text-lg font-bold text-gray-200 mb-1">لا توجد أسئلة هنا بعد</h3>
+                    <p class="text-sm text-gray-500 mb-5">ابدأ برفع صورة أول سؤال غلطت فيه ليتم تحويله لنص وحفظه</p>
+                    <button onclick="switchView('add')" class="px-5 py-2.5 rounded-xl glow-btn text-white text-sm font-bold">
+                        <i class="fa-solid fa-plus ml-1"></i> إضافة سؤال جديد
+                    </button>
+                </div>
+            </section>
+
+            <!-- ========== VIEW 2: ADD / EDIT MISTAKE ========== -->
+            <section id="view-add" class="hidden max-w-3xl mx-auto">
+                <div class="bg-surface border border-borderline rounded-3xl p-5 sm:p-7 space-y-6">
+                    <div class="flex items-center justify-between">
+                        <div>
+                            <h2 id="form-heading" class="text-xl font-extrabold text-white">إضافة خطأ جديد</h2>
+                            <p class="text-xs text-gray-400 mt-1">ارفع صورة السؤال واستخرج النص منها</p>
+                        </div>
+                        <button id="btn-cancel-edit" class="hidden px-3 py-1.5 rounded-xl bg-card border border-borderline text-xs text-gray-400 hover:text-white">إلغاء التعديل</button>
+                    </div>
+
+                    <!-- Image Upload & AI Clean Area -->
+                    <div id="drop-zone" class="relative border-2 border-dashed border-borderline hover:border-cyanGlow/60 rounded-2xl p-6 text-center bg-card/50 transition cursor-pointer">
+                        <input id="clean-file-input" type="file" accept="image/*" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                        <div id="clean-idle" class="space-y-2">
+                            <div class="w-12 h-12 mx-auto rounded-xl bg-cyanGlow/10 text-cyanGlow flex items-center justify-center text-xl">
+                                <i class="fa-solid fa-wand-magic-sparkles"></i>
+                            </div>
+                            <p class="text-sm font-bold text-gray-200">اضغط لاختيار صورة من المعرض</p>
+                            <p class="text-xs text-gray-500">هنستخرج نص السؤال والاختيارات من الصورة</p>
+                        </div>
+                        <div id="clean-loading" class="hidden flex flex-col items-center gap-3 py-3">
+                            <div class="spinner"></div>
+                            <p class="text-sm font-semibold text-cyanGlow">جاري تنظيف صورة السؤال بالذكاء الاصطناعي...</p>
+                            <p class="text-[11px] text-gray-500">إزالة الشخابيط والخطوات الجانبية ووضع خلفية بيضاء نقية</p>
+                        </div>
+                    </div>
+
+                    <label class="block w-full py-2.5 rounded-xl bg-card border border-cyanGlow/40 text-cyanGlow text-sm font-bold text-center cursor-pointer">
+                        تصوير بالكاميرا
+                        <input id="camera-input" type="file" accept="image/*" capture="environment" class="hidden">
+                    </label>
+
+                    <!-- Cleaned vs Original Preview -->
+                    <div id="image-compare-box" class="hidden space-y-3 bg-card border border-borderline rounded-2xl p-4">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <span id="active-img-label" class="text-xs font-bold text-cyanGlow flex items-center gap-1.5">
+                                <i class="fa-solid fa-circle-check"></i> الصورة المنظّفة (جاهزة للحفظ)
+                            </span>
+                            <div class="flex flex-wrap items-center gap-2">
+                                <button type="button" id="btn-reclean" class="px-3 py-1 rounded-lg bg-surface border border-cyanGlow/40 text-cyanGlow hover:bg-cyanGlow/10 text-[11px] font-bold transition flex items-center gap-1">
+                                    <i class="fa-solid fa-rotate"></i> إعادة التنظيف
+                                </button>
+                                <button type="button" id="btn-use-original" class="hidden px-3 py-1 rounded-lg bg-surface border border-borderline text-gray-300 hover:text-white text-[11px] font-bold transition">
+                                    استخدام الأصلية
+                                </button>
+                                <button type="button" id="btn-use-cleaned" class="hidden px-3 py-1 rounded-lg bg-surface border border-cyanGlow/40 text-cyanGlow text-[11px] font-bold transition">
+                                    استخدام المنظّفة
+                                </button>
+                            </div>
+                        </div>
+                        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                            <div id="orig-preview-wrap" class="hidden space-y-1">
+                                <p class="text-[10px] text-gray-500 font-semibold">الصورة الأصلية (اضغط للتكبير):</p>
+                                <img id="orig-preview-img" src="" alt="الصورة الأصلية" class="w-full max-h-56 object-contain rounded-xl bg-black border border-borderline question-img-thumb">
+                            </div>
+                            <div class="space-y-1 sm:col-span-2" id="cleaned-preview-wrap">
+                                <p class="text-[10px] text-cyanGlow font-semibold">الصورة المعتمدة للسؤال (اضغط لملء الشاشة):</p>
+                                <img id="cleaned-preview-img" src="" alt="السؤال المنظف" class="w-full max-h-72 object-contain rounded-xl bg-white border border-cyanGlow/30 question-img-thumb">
+                            </div>
+                        </div>
+                        <p id="img-size-info" class="text-[10px] text-gray-500 text-left" dir="ltr"></p>
+                    </div>
+
+                    <button type="button" id="btn-crop-figure" class="w-full py-2.5 rounded-xl bg-card border border-cyanGlow/40 text-cyanGlow text-sm font-bold">قص جزء للحفظ (رسمة أو graph)</button>
+
+                    <!-- Mistake Form -->
+                    <form id="mistake-form" class="space-y-5">
+                        <input type="hidden" id="edit-id">
+
+                        <div class="space-y-2">
+                            <label class="block text-xs font-bold text-gray-300">مفتاح Gemini (مرة واحدة، بيتحفظ على جهازك بس)</label>
+                            <input id="input-key" type="password" dir="ltr" autocomplete="off" class="w-full bg-card border border-borderline rounded-xl px-4 py-3 text-sm text-white">
+                            <a href="https://aistudio.google.com/apikey" target="_blank" rel="noopener" class="block text-xs text-cyanGlow underline">معندكش مفتاح؟ اعمله من هنا (لازم 18 سنة أو أكبر)</a>
+                            <button type="button" id="btn-extract" class="w-full py-2.5 rounded-xl glow-btn text-white text-sm font-bold">استخرج النص من الصورة</button>
+                            <label class="block text-xs font-bold text-gray-300">نص السؤال (راجعه وعدّل فيه)</label>
+                            <textarea id="input-question" rows="7" dir="auto" class="w-full bg-card border border-borderline rounded-xl px-4 py-3 text-sm text-white"></textarea>
+                            <label class="flex items-center gap-2 text-xs text-gray-400"><input id="input-keep-image" type="checkbox"> احفظ الصورة كمان (لو فيه رسمة)</label>
+                        </div>
+
+                        <!-- Subject Selector -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 mb-2">المادة الدراسية</label>
+                            <select id="input-subject" required class="w-full bg-card border border-borderline rounded-xl px-4 py-3 text-sm text-white focus:outline-none focus:border-cyanGlow">
+                                <option value="الرياضيات">الرياضيات</option>
+                                <option value="الفيزياء">الفيزياء</option>
+                                <option value="الكيمياء">الكيمياء</option>
+                                <option value="اللغة العربية">اللغة العربية</option>
+                                <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+                            </select>
+                        </div>
+
+                        <!-- Mistake Reason -->
+                        <div>
+                            <label class="block text-xs font-bold text-gray-300 mb-1.5">سبب الغلطة</label>
+                            <input id="input-reason" type="text" required placeholder="مثال: تسرع، نسيان قانون كيرشوف، خطأ في الإشارة السالبة..."
+                                class="w-full bg-card border border-borderline rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-cyanGlow">
+                        </div>
+
+                        <!-- Correct Answer -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-bold text-gray-300">الإجابة الصحيحة</label>
+                                <span class="text-[11px] text-gray-500">للمعادلات استخدم <code dir="ltr" class="text-cyanGlow">$x = 3$</code></span>
+                            </div>
+                            <input id="input-answer" type="text" required placeholder="مثال: 15 N أو الاختيار (ب) أو $x = 3$"
+                                class="w-full bg-card border border-borderline rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-cyanGlow">
+                        </div>
+
+                        <!-- Explanation / Illustration -->
+                        <div>
+                            <div class="flex items-center justify-between mb-1.5">
+                                <label class="text-xs font-bold text-gray-300">التوضيح والشرح (سيظهر عند المراجعة بعد الحل)</label>
+                                <span class="text-[11px] text-gray-500">يدعم LaTeX</span>
+                            </div>
+                            <textarea id="input-explanation" rows="4" required placeholder="اكتب خطوات الحل أو الفكرة اللي هتذكرك بالطريقة الصح..."
+                                class="w-full bg-card border border-borderline rounded-xl px-4 py-3 text-sm text-white placeholder-gray-600 focus:outline-none focus:border-cyanGlow resize-y"></textarea>
+                            <!-- Live KaTeX Preview for Explanation -->
+                            <div id="preview-box" class="mt-2 p-3.5 rounded-xl bg-black border border-borderline hidden">
+                                <p class="text-[10px] font-bold text-cyanGlow mb-1.5">معاينة التوضيح والمعادلات:</p>
+                                <div id="explanation-preview" class="text-sm text-gray-200 math-content whitespace-pre-line"></div>
+                            </div>
+                        </div>
+
+                        <button id="btn-save-mistake" type="submit" class="w-full py-3.5 rounded-xl glow-btn text-white font-bold text-sm flex items-center justify-center gap-2">
+                            <i class="fa-solid fa-floppy-disk"></i>
+                            <span id="save-btn-text">حفظ السؤال في بنك الأخطاء</span>
+                        </button>
+                    </form>
+                </div>
+            </section>
+
+            <!-- ========== VIEW 3: PRACTICE / RE-SOLVE MODE ========== -->
+            <section id="view-practice" class="hidden max-w-3xl mx-auto space-y-5">
+                <!-- Practice Controls & Progress -->
+                <div class="flex flex-wrap items-center justify-between gap-3 bg-surface border border-borderline rounded-2xl p-4">
+                    <div class="flex items-center gap-3">
+                        <select id="practice-subject" class="bg-card border border-borderline rounded-xl px-3 py-1.5 text-xs font-bold text-white focus:outline-none focus:border-cyanGlow">
+                            <option value="الكل">كل المواد</option>
+                            <option value="الرياضيات">الرياضيات</option>
+                            <option value="الفيزياء">الفيزياء</option>
+                            <option value="الكيمياء">الكيمياء</option>
+                            <option value="اللغة العربية">اللغة العربية</option>
+                            <option value="اللغة الإنجليزية">اللغة الإنجليزية</option>
+                        </select>
+                        <label class="flex items-center gap-2 text-xs text-gray-400 cursor-pointer">
+                            <input id="practice-only-review" type="checkbox" checked class="accent-cyanGlow rounded">
+                            الأسئلة المحتاجة مراجعة فقط
+                        </label>
+                    </div>
+                    <div class="text-xs font-bold text-cyanGlow">
+                        <span id="practice-counter">0 / 0</span>
+                    </div>
+                </div>
+
+                <!-- Progress Bar -->
+                <div class="w-full h-1.5 bg-card rounded-full overflow-hidden">
+                    <div id="practice-progress" class="h-full bg-gradient-to-r from-cyanGlow to-neonBlue transition-all duration-300" style="width: 0%"></div>
+                </div>
+
+                <!-- Active Question Card -->
+                <div id="practice-card" class="bg-surface border border-borderline rounded-3xl p-6 sm:p-8 space-y-6">
+                    <div class="flex items-center justify-between">
+                        <span id="prac-subject-badge" class="px-3 py-1 rounded-lg text-xs font-bold bg-neonBlue/15 text-neonBlue border border-neonBlue/30"></span>
+                        <span id="prac-status-badge" class="px-3 py-1 rounded-lg text-xs font-bold"></span>
+                    </div>
+
+                    <!-- Cleaned Question Image in Review Mode -->
+                    <button type="button" id="prac-show-image" class="w-full py-2.5 rounded-xl bg-card border border-cyanGlow/40 text-cyanGlow text-sm font-bold">إظهار الصورة</button>
+                    <div id="prac-image-wrap" class="bg-white rounded-2xl p-2 border border-borderline overflow-hidden">
+                        <img id="prac-question-img" src="" alt="صورة السؤال" class="w-full max-h-[60vh] object-contain mx-auto rounded-xl question-img-thumb">
+                        <p class="text-center text-[10px] text-gray-500 mt-1.5 pb-1"><i class="fa-solid fa-expand ml-1"></i> اضغط على الصورة لعرضها بملء الشاشة بالعرض</p>
+                    </div>
+
+                    <div id="prac-question-text" dir="auto" class="hidden text-base text-gray-100 math-content whitespace-pre-line"></div>
+
+                    <!-- Optional Hint -->
+                    <div>
+                        <button id="btn-show-hint" class="text-xs font-semibold text-gray-400 hover:text-cyanGlow transition flex items-center gap-1.5">
+                            <i class="fa-regular fa-lightbulb"></i> إظهار سبب غلطتك السابقة كتلميح
+                        </button>
+                        <p id="prac-hint-text" class="hidden mt-2 text-xs text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3.5 py-2"></p>
+                    </div>
+
+                    <!-- Main Reveal Button -->
+                    <button id="btn-reveal-answer" class="w-full py-4 rounded-2xl glow-btn text-white font-extrabold text-base flex items-center justify-center gap-2">
+                        <i class="fa-solid fa-eye"></i> إظهار الإجابة والتوضيح
+                    </button>
+
+                    <!-- Revealed Answer & Illustration Section -->
+                    <div id="prac-reveal-section" class="hidden space-y-4 pt-4 border-t border-borderline animate-reveal">
+                        <div class="bg-cyanGlow/10 border border-cyanGlow/30 rounded-2xl p-4">
+                            <p class="text-xs font-bold text-cyanGlow mb-1"><i class="fa-solid fa-circle-check ml-1"></i> الإجابة الصحيحة:</p>
+                            <div id="prac-answer-text" class="text-base font-bold text-white math-content"></div>
+                        </div>
+
+                        <div class="bg-card border border-borderline rounded-2xl p-4">
+                            <p class="text-xs font-bold text-neonBlue mb-1.5"><i class="fa-solid fa-pen-to-square ml-1"></i> التوضيح والشرح:</p>
+                            <div id="prac-explanation-text" class="text-sm text-gray-200 math-content whitespace-pre-line"></div>
+                        </div>
+
+                        <div class="bg-red-500/10 border border-red-500/20 rounded-2xl p-3.5">
+                            <p class="text-xs font-bold text-red-400"><i class="fa-solid fa-triangle-exclamation ml-1"></i> سبب الغلطة: <span id="prac-reason-text" class="text-gray-200 font-normal"></span></p>
+                        </div>
+
+                        <!-- Mastery Actions -->
+                        <div class="grid grid-cols-2 gap-3 pt-2">
+                            <button id="btn-mark-mastered" class="py-3 rounded-xl bg-cyanGlow/20 hover:bg-cyanGlow/30 border border-cyanGlow/50 text-cyanGlow font-bold text-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-check"></i> تم الإتقان
+                            </button>
+                            <button id="btn-mark-review" class="py-3 rounded-xl bg-neonBlue/20 hover:bg-neonBlue/30 border border-neonBlue/50 text-neonBlue font-bold text-sm transition flex items-center justify-center gap-2">
+                                <i class="fa-solid fa-rotate-right"></i> لسه محتاج مراجعة
+                            </button>
+                        </div>
+                    </div>
+
+                    <!-- Navigation -->
+                    <div class="flex items-center justify-between pt-3 border-t border-borderline">
+                        <button id="btn-prev-q" class="px-4 py-2 rounded-xl bg-card border border-borderline hover:border-cyanGlow/50 text-sm font-bold text-gray-300 transition flex items-center gap-2">
+                            <i class="fa-solid fa-chevron-right text-xs"></i> السابق
+                        </button>
+                        <button id="btn-next-q" class="px-4 py-2 rounded-xl bg-card border border-borderline hover:border-cyanGlow/50 text-sm font-bold text-gray-300 transition flex items-center gap-2">
+                            التالي <i class="fa-solid fa-chevron-left text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Practice Empty State -->
+                <div id="practice-empty" class="hidden text-center py-16 bg-surface border border-borderline rounded-3xl">
+                    <div class="w-16 h-16 mx-auto rounded-2xl bg-cyanGlow/10 text-cyanGlow flex items-center justify-center text-3xl mb-4 glow-cyan">
+                        <i class="fa-solid fa-trophy"></i>
+                    </div>
+                    <h3 class="text-xl font-extrabold text-white mb-2">عاش! خلصت مراجعة الأسئلة</h3>
+                    <p class="text-sm text-gray-400">لا توجد أسئلة بحاجة لمراجعة في هذا القسم حالياً.</p>
+                </div>
+            </section>
+
+        </main>
+    </div>
+
+    <!-- ==================== FIREBASE & APP LOGIC ==================== -->
+    <script type="module">
+        // ===== تخزين محلي على الجهاز (IndexedDB) =====
+        let idb = null, memory = new Map(), listener = null;
+        const openDb = new Promise((resolve) => {
+            try {
+                const r = indexedDB.open('mistake-log', 1);
+                r.onupgradeneeded = () => r.result.createObjectStore('mistakes', { keyPath: 'id' });
+                r.onsuccess = () => resolve(r.result);
+                r.onerror = () => resolve(null);
+            } catch (e) { resolve(null); }
+        });
+        function run(mode, action) {
+            return new Promise((resolve, reject) => {
+                const tx = idb.transaction('mistakes', mode);
+                const req = action(tx.objectStore('mistakes'));
+                tx.oncomplete = () => resolve(req.result);
+                tx.onerror = tx.onabort = () => reject(tx.error);
+            });
+        }
+        async function refresh() {
+            const items = idb ? await run('readonly', st => st.getAll()) : [...memory.values()];
+            allMistakes = items.sort((a, b) => b.createdAt - a.createdAt);
+            updateStats();
+            renderBank();
+        }
+        async function saveItem(item) {
+            if (idb) await run('readwrite', st => st.put(item)); else memory.set(item.id, item);
+            await refresh();
+        }
+        const addMistake = (data) => saveItem({ ...data, id: 'm' + Date.now() + Math.floor(Math.random() * 1000), createdAt: Date.now() });
+        const updateMistake = (id, data) => saveItem({ ...allMistakes.find(m => m.id === id), ...data });
+        async function removeMistake(id) {
+            if (idb) await run('readwrite', st => st.delete(id)); else memory.delete(id);
+            await refresh();
+        }
+
+        // App State
+        // App State
+        let allMistakes = [];
+        let activeSubjectFilter = 'الكل';
+        let activeStatusFilter = 'all';
+
+        // Practice State
+        let practiceQueue = [];
+        let practiceIndex = 0;
+
+        // Image Cleaning State
+        let currentOriginalDataUrl = null;
+        let currentCleanedDataUrl = null;
+        let selectedFinalDataUrl = null;
+        let usingCleanedImage = true;
+
+        // UI Elements
+        const toastContainer = document.getElementById('toast-container');
+
+        // Lightbox Logic
+        const lightbox = document.getElementById('image-lightbox');
+        const lightboxImg = document.getElementById('lightbox-img');
+        window.openLightbox = function(src) {
+            if (!src) return;
+            lightboxImg.src = src;
+            lightbox.classList.remove('hidden');
+            lightbox.classList.add('flex');
+            document.body.style.overflow = 'hidden';
+        };
+        function closeLightbox() {
+            lightbox.classList.add('hidden');
+            lightbox.classList.remove('flex');
+            lightboxImg.src = '';
+            document.body.style.overflow = '';
+        }
+        document.getElementById('btn-close-lightbox').addEventListener('click', closeLightbox);
+        document.getElementById('lightbox-backdrop').addEventListener('click', (e) => {
+            if (e.target.id === 'lightbox-backdrop') closeLightbox();
+        });
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Escape' && !lightbox.classList.contains('hidden')) closeLightbox();
+        });
+
+        // Helper: Toast Notification
+        function showToast(message, type = 'info') {
+            const colors = {
+                success: 'border-cyanGlow/50 bg-cyanGlow/15 text-cyanGlow',
+                error: 'border-red-500/50 bg-red-500/15 text-red-300',
+                info: 'border-neonBlue/50 bg-neonBlue/15 text-neonBlue'
+            };
+            const el = document.createElement('div');
+            el.className = `pointer-events-auto px-4 py-3 rounded-xl border backdrop-blur-md text-xs font-bold shadow-lg animate-reveal ${colors[type] || colors.info}`;
+            el.textContent = message;
+            toastContainer.appendChild(el);
+            setTimeout(() => {
+                el.style.opacity = '0';
+                el.style.transition = 'opacity 0.3s ease';
+                setTimeout(() => el.remove(), 300);
+            }, 3200);
+        }
+
+        // Helper: Custom Confirm Dialog
+        function customConfirm(title, message) {
+            return new Promise((resolve) => {
+                const modal = document.getElementById('confirm-modal');
+                document.getElementById('confirm-title').textContent = title;
+                document.getElementById('confirm-message').textContent = message;
+                modal.classList.remove('hidden');
+                modal.classList.add('flex');
+
+                const cleanup = (result) => {
+                    modal.classList.add('hidden');
+                    modal.classList.remove('flex');
+                    document.getElementById('confirm-ok').onclick = null;
+                    document.getElementById('confirm-cancel').onclick = null;
+                    resolve(result);
+                };
+                document.getElementById('confirm-ok').onclick = () => cleanup(true);
+                document.getElementById('confirm-cancel').onclick = () => cleanup(false);
+            });
+        }
+
+        // Helper: Safe HTML escape
+        function escapeHtml(text) {
+            const div = document.createElement('div');
+            div.textContent = text || '';
+            return div.innerHTML;
+        }
+
+        // Helper: Render KaTeX Math inside an element
+        function renderMathIn(el) {
+            if (!el || typeof renderMathInElement !== 'function') return;
+            try {
+                renderMathInElement(el, {
+                    delimiters: [
+                        { left: '$$', right: '$$', display: true },
+                        { left: '$', right: '$', display: false },
+                        { left: '\\(', right: '\\)', display: false },
+                        { left: '\\[', right: '\\]', display: true }
+                    ],
+                    throwOnError: false
+                });
+            } catch (err) {
+                console.warn('KaTeX render warning:', err);
+            }
+        }
+
+        // View Navigation
+        window.switchView = function(viewName) {
+            ['bank', 'add', 'practice'].forEach(v => {
+                document.getElementById(`view-${v}`).classList.toggle('hidden', v !== viewName);
+            });
+            document.querySelectorAll('.nav-tab').forEach(btn => {
+                const active = btn.dataset.view === viewName;
+                btn.className = active
+                    ? 'nav-tab px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap flex items-center gap-2 transition bg-cyanGlow/15 text-cyanGlow border border-cyanGlow/40'
+                    : 'nav-tab px-4 py-2 rounded-xl text-sm font-bold whitespace-nowrap flex items-center gap-2 transition bg-card text-gray-400 border border-borderline hover:text-white';
+            });
+            if (viewName === 'practice') buildPracticeQueue();
+        };
+
+        document.querySelectorAll('.nav-tab').forEach(btn => {
+            btn.addEventListener('click', () => window.switchView(btn.dataset.view));
+        });
+
+        function updateStats() {
+            const total = allMistakes.length;
+            const mastered = allMistakes.filter(m => m.status === 'mastered').length;
+            const pending = total - mastered;
+            document.getElementById('stat-total').textContent = total;
+            document.getElementById('stat-mastered').textContent = mastered;
+            document.getElementById('stat-pending').textContent = pending;
+        }
+
+        // ==================== RENDER MISTAKE BANK ====================
+        document.querySelectorAll('.subj-filter').forEach(btn => {
+            btn.addEventListener('click', () => {
+                activeSubjectFilter = btn.dataset.subject;
+                document.querySelectorAll('.subj-filter').forEach(b => {
+                    const active = b === btn;
+                    b.className = active
+                        ? 'subj-filter px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-neonBlue/20 text-neonBlue border border-neonBlue/40'
+                        : 'subj-filter px-3.5 py-1.5 rounded-xl text-xs font-bold whitespace-nowrap transition bg-card text-gray-400 border border-borderline hover:text-white';
+                });
+                renderBank();
+            });
+        });
+
+        document.getElementById('status-filter').addEventListener('change', (e) => {
+            activeStatusFilter = e.target.value;
+            renderBank();
+        });
+
+        function renderBank() {
+            const list = document.getElementById('mistakes-list');
+            const empty = document.getElementById('bank-empty');
+
+            const filtered = allMistakes.filter(m => {
+                const matchSubj = activeSubjectFilter === 'الكل' || m.subject === activeSubjectFilter;
+                const matchStatus = activeStatusFilter === 'all' || m.status === activeStatusFilter;
+                return matchSubj && matchStatus;
+            });
+
+            if (filtered.length === 0) {
+                list.innerHTML = '';
+                empty.classList.remove('hidden');
+                return;
+            }
+            empty.classList.add('hidden');
+
+            list.innerHTML = filtered.map(m => {
+                const isMastered = m.status === 'mastered';
+                const statusBadge = isMastered
+                    ? '<span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-cyanGlow/15 text-cyanGlow border border-cyanGlow/30">تم الإتقان ✓</span>'
+                    : '<span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-neonBlue/15 text-neonBlue border border-neonBlue/30">بحاجة لمراجعة</span>';
+
+                return `
+                    <article class="bg-surface border border-borderline hover:border-cyanGlow/40 rounded-2xl p-5 flex flex-col justify-between gap-4 transition group">
+                        <div class="space-y-3">
+                            <div class="flex items-center justify-between gap-2">
+                                <span class="px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-card border border-borderline text-gray-300">${escapeHtml(m.subject)}</span>
+                                ${statusBadge}
+                            </div>
+                            ${m.questionImage
+                                ? `<div class="bg-white rounded-xl p-1.5 border border-borderline overflow-hidden">
+                                     <img src="${m.questionImage}" alt="صورة السؤال" onclick="openLightbox(this.src)" class="w-full h-44 object-contain rounded-lg question-img-thumb">
+                                   </div>`
+                                : `<div class="text-sm text-gray-100 math-content line-clamp-3">${escapeHtml(m.questionText || '')}</div>`
+                            }
+                            <div class="text-xs text-amber-300/90 bg-amber-500/10 border border-amber-500/20 rounded-xl px-3 py-1.5 inline-block max-w-full truncate">
+                                <i class="fa-solid fa-triangle-exclamation ml-1"></i> ${escapeHtml(m.mistakeReason)}
+                            </div>
+                        </div>
+                        <div class="flex items-center justify-between pt-3 border-t border-borderline">
+                            <button onclick="startPracticeWith('${m.id}')" class="text-xs font-bold text-cyanGlow hover:underline flex items-center gap-1.5">
+                                <i class="fa-solid fa-play"></i> حل السؤال
+                            </button>
+                            <div class="flex items-center gap-2">
+                                <button onclick="editMistake('${m.id}')" title="تعديل" class="p-2 rounded-lg bg-card border border-borderline text-gray-400 hover:text-neonBlue hover:border-neonBlue/40 transition text-xs">
+                                    <i class="fa-solid fa-pen"></i>
+                                </button>
+                                <button onclick="deleteMistake('${m.id}')" title="حذف" class="p-2 rounded-lg bg-card border border-borderline text-gray-400 hover:text-red-400 hover:border-red-500/40 transition text-xs">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </div>
+                        </div>
+                    </article>
+                `;
+            }).join('');
+
+            renderMathIn(list);
+        }
+
+        // ==================== AI IMAGE CLEANING & COMPRESSION ====================
+        const cleanInput = document.getElementById('clean-file-input');
+        const cleanIdle = document.getElementById('clean-idle');
+        const cleanLoading = document.getElementById('clean-loading');
+        const compareBox = document.getElementById('image-compare-box');
+        const origPreviewWrap = document.getElementById('orig-preview-wrap');
+        const origPreviewImg = document.getElementById('orig-preview-img');
+        const cleanedPreviewWrap = document.getElementById('cleaned-preview-wrap');
+        const cleanedPreviewImg = document.getElementById('cleaned-preview-img');
+        const activeImgLabel = document.getElementById('active-img-label');
+        const imgSizeInfo = document.getElementById('img-size-info');
+        const btnUseOriginal = document.getElementById('btn-use-original');
+        const btnUseCleaned = document.getElementById('btn-use-cleaned');
+
+        origPreviewImg.addEventListener('click', () => window.openLightbox(origPreviewImg.src));
+        cleanedPreviewImg.addEventListener('click', () => window.openLightbox(cleanedPreviewImg.src));
+
+        const onImagePicked = async (e) => {
+            const file = e.target.files?.[0];
+            if (!file) return;
+            try {
+                const rawDataUrl = await fileToDataUrl(file);
+                // Compress original first so API payload is fast
+                currentOriginalDataUrl = await compressImage(rawDataUrl, 1600, 0.9, 'image/jpeg');
+                currentOriginalDataUrl = (await openCrop(currentOriginalDataUrl)) || currentOriginalDataUrl;
+                origPreviewImg.src = currentOriginalDataUrl;
+                origPreviewWrap.classList.remove('hidden');
+                cleanedPreviewWrap.classList.remove('sm:col-span-2');
+                compareBox.classList.remove('hidden');
+                selectedFinalDataUrl = currentOriginalDataUrl;
+                cleanedPreviewImg.src = currentOriginalDataUrl;
+                origPreviewWrap.classList.add('hidden');
+                cleanedPreviewWrap.classList.add('sm:col-span-2');
+                activeImgLabel.textContent = 'صورة السؤال';
+                document.getElementById('btn-reclean').classList.add('hidden');
+                updateImageSizeInfo(selectedFinalDataUrl);
+                if (keyInput.value.trim()) await extractText();
+                else showToast('حط المفتاح ودوس استخرج النص', 'info');
+            } catch (err) {
+                console.error('Image read error:', err);
+                showToast('حدث خطأ أثناء قراءة الصورة', 'error');
+            } finally {
+                e.target.value = '';
+            }
+        };
+        cleanInput.addEventListener('change', onImagePicked);
+        document.getElementById('camera-input').addEventListener('change', onImagePicked);
+
+        document.getElementById('btn-reclean').addEventListener('click', async () => {
+            if (!currentOriginalDataUrl) return;
+            await runAiCleanImage(currentOriginalDataUrl);
+        });
+
+        btnUseOriginal.addEventListener('click', () => {
+            if (!currentOriginalDataUrl) return;
+            usingCleanedImage = false;
+            selectedFinalDataUrl = currentOriginalDataUrl;
+            cleanedPreviewImg.src = currentOriginalDataUrl;
+            activeImgLabel.innerHTML = '<i class="fa-solid fa-image"></i> الصورة الأصلية (معتمدة للحفظ)';
+            btnUseOriginal.classList.add('hidden');
+            if (currentCleanedDataUrl) btnUseCleaned.classList.remove('hidden');
+            updateImageSizeInfo(selectedFinalDataUrl);
+        });
+
+        btnUseCleaned.addEventListener('click', () => {
+            if (!currentCleanedDataUrl) return;
+            usingCleanedImage = true;
+            selectedFinalDataUrl = currentCleanedDataUrl;
+            cleanedPreviewImg.src = currentCleanedDataUrl;
+            activeImgLabel.innerHTML = '<i class="fa-solid fa-circle-check"></i> الصورة المنظّفة (جاهزة للحفظ)';
+            btnUseCleaned.classList.add('hidden');
+            if (currentOriginalDataUrl) btnUseOriginal.classList.remove('hidden');
+            updateImageSizeInfo(selectedFinalDataUrl);
+        });
+
+        // تنظيف مجاني على الجهاز: يشيل الحبر الملون ويبيّض الخلفية والظل
+        async function localClean(src) {
+            const img = new Image();
+            img.src = src;
+            await img.decode();
+            const w = img.width, h = img.height;
+            const c = document.createElement('canvas');
+            c.width = w; c.height = h;
+            const ctx = c.getContext('2d');
+            ctx.drawImage(img, 0, 0);
+            const data = ctx.getImageData(0, 0, w, h), px = data.data;
+            const gray = new Float32Array(w * h), ink = new Uint8Array(w * h);
+            const sum = new Float64Array((w + 1) * (h + 1));
+            for (let y = 0; y < h; y++) {
+                let row = 0;
+                for (let x = 0; x < w; x++) {
+                    const i = y * w + x, r = px[i * 4], g = px[i * 4 + 1], b = px[i * 4 + 2];
+                    gray[i] = 0.299 * r + 0.587 * g + 0.114 * b;
+                    ink[i] = Math.max(r, g, b) - Math.min(r, g, b) > 50 ? 1 : 0;
+                    row += gray[i];
+                    sum[(y + 1) * (w + 1) + x + 1] = sum[y * (w + 1) + x + 1] + row;
+                }
+            }
+            const R = Math.max(10, Math.round(w / 40));
+            for (let y = 0; y < h; y++) {
+                for (let x = 0; x < w; x++) {
+                    const i = y * w + x;
+                    const x0 = Math.max(0, x - R), x1 = Math.min(w, x + R + 1);
+                    const y0 = Math.max(0, y - R), y1 = Math.min(h, y + R + 1);
+                    const mean = (sum[y1 * (w + 1) + x1] - sum[y0 * (w + 1) + x1] - sum[y1 * (w + 1) + x0] + sum[y0 * (w + 1) + x0]) / ((x1 - x0) * (y1 - y0));
+                    const colored = ink[i] || ink[i - 1] || ink[i + 1] || ink[i - w] || ink[i + w];
+                    const v = colored || gray[i] > mean * 0.82 ? 255 : Math.round(gray[i] * 0.7);
+                    px[i * 4] = px[i * 4 + 1] = px[i * 4 + 2] = v;
+                    px[i * 4 + 3] = 255;
+                }
+            }
+            ctx.putImageData(data, 0, 0);
+            return c.toDataURL('image/jpeg', 0.85);
+        }
+
+        // ===== القص والتدوير =====
+        const cropCanvas = document.getElementById('crop-canvas');
+        const cropRect = document.getElementById('crop-rect');
+        const cropShade = document.getElementById('crop-shade');
+        const angleInput = document.getElementById('crop-angle');
+        const cropSource = new Image();
+        let box, turns = 0, drag = null, cropDone = null;
+        function drawBox() {
+            for (const el of [cropRect, cropShade]) Object.assign(el.style, { left: box.x * 100 + '%', top: box.y * 100 + '%', width: box.w * 100 + '%', height: box.h * 100 + '%' });
+        }
+        function drawImage() {
+            const rad = (turns * 90 + Number(angleInput.value)) * Math.PI / 180;
+            const w = cropSource.width, h = cropSource.height;
+            const cos = Math.abs(Math.cos(rad)), sin = Math.abs(Math.sin(rad));
+            cropCanvas.width = Math.round(w * cos + h * sin);
+            cropCanvas.height = Math.round(w * sin + h * cos);
+            const ctx = cropCanvas.getContext('2d');
+            ctx.fillStyle = '#fff';
+            ctx.fillRect(0, 0, cropCanvas.width, cropCanvas.height);
+            ctx.translate(cropCanvas.width / 2, cropCanvas.height / 2);
+            ctx.rotate(rad);
+            ctx.drawImage(cropSource, -w / 2, -h / 2);
+            document.getElementById('crop-deg').textContent = angleInput.value;
+        }
+        const resetBox = () => { box = { x: 0.05, y: 0.05, w: 0.9, h: 0.9 }; drawBox(); };
+        cropRect.addEventListener('pointerdown', (e) => {
+            e.preventDefault();
+            cropRect.setPointerCapture(e.pointerId);
+            drag = { handle: e.target.dataset.h, x: e.clientX, y: e.clientY, box: { ...box } };
+        });
+        cropRect.addEventListener('pointermove', (e) => {
+            if (!drag) return;
+            const r = cropCanvas.getBoundingClientRect();
+            const dx = (e.clientX - drag.x) / r.width, dy = (e.clientY - drag.y) / r.height;
+            const b = drag.box, k = drag.handle, min = 0.05;
+            const clamp = (v, lo, hi) => Math.min(Math.max(v, lo), hi);
+            if (!k) {
+                box = { ...b, x: clamp(b.x + dx, 0, 1 - b.w), y: clamp(b.y + dy, 0, 1 - b.h) };
+            } else {
+                let l = b.x, t = b.y, right = b.x + b.w, bottom = b.y + b.h;
+                if (k.includes('w')) l = clamp(l + dx, 0, right - min);
+                if (k.includes('e')) right = clamp(right + dx, l + min, 1);
+                if (k.includes('n')) t = clamp(t + dy, 0, bottom - min);
+                if (k.includes('s')) bottom = clamp(bottom + dy, t + min, 1);
+                box = { x: l, y: t, w: right - l, h: bottom - t };
+            }
+            drawBox();
+        });
+        cropRect.addEventListener('pointerup', () => { drag = null; });
+        cropRect.addEventListener('pointercancel', () => { drag = null; });
+        angleInput.addEventListener('input', () => { drawImage(); resetBox(); });
+        document.getElementById('crop-rotate').addEventListener('click', () => { turns = (turns + 1) % 4; drawImage(); resetBox(); });
+        async function openCrop(src) {
+            cropSource.src = src;
+            await cropSource.decode();
+            turns = 0; drag = null; angleInput.value = 0;
+            drawImage(); resetBox();
+            document.getElementById('crop-modal').classList.remove('hidden');
+            return new Promise((resolve) => { cropDone = resolve; });
+        }
+        function closeCrop(result) {
+            document.getElementById('crop-modal').classList.add('hidden');
+            cropDone(result);
+        }
+        document.getElementById('crop-skip').addEventListener('click', () => {
+            const rotated = turns || Number(angleInput.value);
+            closeCrop(rotated ? cropCanvas.toDataURL('image/jpeg', 0.9) : null);
+        });
+        document.getElementById('crop-ok').addEventListener('click', () => {
+            const W = cropCanvas.width, H = cropCanvas.height;
+            const c = document.createElement('canvas');
+            c.width = Math.round(box.w * W); c.height = Math.round(box.h * H);
+            c.getContext('2d').drawImage(cropCanvas, box.x * W, box.y * H, box.w * W, box.h * H, 0, 0, c.width, c.height);
+            closeCrop(c.toDataURL('image/jpeg', 0.9));
+        });
+        document.getElementById('btn-crop-figure').addEventListener('click', async () => {
+            const src = currentOriginalDataUrl || selectedFinalDataUrl;
+            if (!src) return showToast('ارفع صورة الأول', 'error');
+            const part = await openCrop(src);
+            if (!part) return;
+            selectedFinalDataUrl = part;
+            cleanedPreviewImg.src = part;
+            compareBox.classList.remove('hidden');
+            document.getElementById('input-keep-image').checked = true;
+            updateImageSizeInfo(part);
+        });
+        document.getElementById('prac-show-image').addEventListener('click', () => {
+            document.getElementById('prac-image-wrap').classList.toggle('hidden');
+        });
+
+        const keyInput = document.getElementById('input-key');
+        const questionInput = document.getElementById('input-question');
+        const extractBtn = document.getElementById('btn-extract');
+        try { keyInput.value = localStorage.getItem('gemini-key') || ''; } catch (e) {}
+        keyInput.addEventListener('change', () => {
+            try { localStorage.setItem('gemini-key', keyInput.value.trim()); } catch (e) {}
+        });
+        extractBtn.addEventListener('click', () => extractText());
+
+        async function extractText() {
+            const key = keyInput.value.trim();
+            const image = currentOriginalDataUrl || selectedFinalDataUrl;
+            if (!key || !image) return showToast('لازم المفتاح وصورة السؤال', 'error');
+            extractBtn.disabled = true;
+            extractBtn.textContent = 'بيستخرج النص...';
+            const prompt = 'Transcribe only the printed exam question and its choices from this image, exactly as printed, in the original language. Do not solve, translate, rephrase or correct anything. Ignore all handwriting and marks. Put each choice on its own line. Write math as LaTeX between $ signs. Write [غير واضح] for anything you cannot read. Return plain text only.';
+            try {
+                let res, reason = '';
+                for (const model of ['gemini-3.5-flash-lite', 'gemini-3.1-flash-lite', 'gemini-3.8-flash']) {
+                    res = await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent`, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json', 'x-goog-api-key': key },
+                    body: JSON.stringify({ contents: [{ parts: [{ text: prompt }, { inlineData: { mimeType: 'image/jpeg', data: image.split(',')[1] } }] }] })
+                });
+                    if (res.ok) break;
+                    const info = await res.json().catch(() => null);
+                    reason = res.status + ' ' + (info?.error?.message || '');
+                    if (![404, 429, 500, 503].includes(res.status)) break;
+                }
+                if (!res.ok) throw new Error(reason);
+                const out = await res.json();
+                const text = (out.candidates?.[0]?.content?.parts || []).map(p => p.text || '').join('').trim();
+                if (!text) throw new Error('empty');
+                questionInput.value = text;
+                showToast('راجع النص كويس قبل الحفظ', 'success');
+            } catch (err) {
+                showToast('معرفتش أستخرج النص', 'error');
+                alert('سبب الفشل: ' + err.message);
+            } finally {
+                extractBtn.disabled = false;
+                extractBtn.textContent = 'استخرج النص من الصورة';
+            }
+        }
+
+        async function runAiCleanImage(sourceDataUrl) {
+            cleanIdle.classList.add('hidden');
+            cleanLoading.classList.remove('hidden');
+            try {
+                const mimeMatch = sourceDataUrl.match(/^data:(.*?);base64,(.*)$/);
+                const mimeType = mimeMatch ? mimeMatch[1] : 'image/jpeg';
+                const base64Data = mimeMatch ? mimeMatch[2] : sourceDataUrl;
+
+                const apiKey = "";
+                if (!apiKey) {
+                    currentCleanedDataUrl = await localClean(sourceDataUrl);
+                    selectedFinalDataUrl = currentCleanedDataUrl;
+                    usingCleanedImage = true;
+                    cleanedPreviewImg.src = currentCleanedDataUrl;
+                    activeImgLabel.innerHTML = '<i class="fa-solid fa-circle-check"></i> الصورة المنظّفة (راجعها قبل الحفظ)';
+                    btnUseOriginal.classList.remove('hidden');
+                    btnUseCleaned.classList.add('hidden');
+                    updateImageSizeInfo(selectedFinalDataUrl);
+                    showToast('اتنظفت، قارنها بالأصلية قبل الحفظ', 'success');
+                    return;
+                }
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.1-flash-image:generateContent?key=${apiKey}`;
+
+                const prompt = `Clean up this exam question image carefully.
+REMOVE all handwritten notes, scratch work, solution steps, scribbles, circles, checkmarks, X marks, underlines, or highlights added by a student.
+KEEP the exact printed question text (Arabic or English), keep ALL multiple-choice options completely clean and unmarked/blank so a student can solve it fresh, AND keep any printed diagrams, geometric figures, graphs, or electrical circuits that belong to the question.
+Place the cleaned question and its diagrams neatly centered on a pure SOLID WHITE (#FFFFFF) background with crisp, dark readable text and generous margins.`;
+
+                const payload = {
+                    contents: [{
+                        role: "user",
+                        parts: [
+                            { text: prompt },
+                            { inlineData: { mimeType, data: base64Data } }
+                        ]
+                    }],
+                    generationConfig: {
+                        responseModalities: ['IMAGE']
+                    }
+                };
+
+                const response = await fetchWithRetry(apiUrl, {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload)
+                });
+
+                const result = await response.json();
+                const imgPart = result?.candidates?.[0]?.content?.parts?.find(p => p.inlineData);
+
+                if (imgPart?.inlineData?.data) {
+                    const cleanedRawUrl = `data:${imgPart.inlineData.mimeType || 'image/png'};base64,${imgPart.inlineData.data}`;
+                    // Auto-compress to max 1200px WebP/JPEG (~0.82 quality) for fast Firestore sync
+                    currentCleanedDataUrl = await compressImage(cleanedRawUrl, 1200, 0.82, 'image/webp');
+                    selectedFinalDataUrl = currentCleanedDataUrl;
+                    usingCleanedImage = true;
+                    cleanedPreviewImg.src = currentCleanedDataUrl;
+                    activeImgLabel.innerHTML = '<i class="fa-solid fa-circle-check"></i> الصورة المنظّفة (جاهزة للحفظ)';
+                    btnUseOriginal.classList.remove('hidden');
+                    btnUseCleaned.classList.add('hidden');
+                    updateImageSizeInfo(selectedFinalDataUrl);
+                    showToast('تم تنظيف صورة السؤال ووضعها على خلفية بيضاء ✓', 'success');
+                } else {
+                    throw new Error('No cleaned image returned');
+                }
+            } catch (err) {
+                console.error('AI Clean Error:', err);
+                // Fallback gracefully to original compressed image
+                selectedFinalDataUrl = sourceDataUrl;
+                cleanedPreviewImg.src = sourceDataUrl;
+                activeImgLabel.innerHTML = '<i class="fa-solid fa-triangle-exclamation text-amber-400"></i> تعذر التنظيف التلقائي — تم إبقاء الصورة الأصلية';
+                updateImageSizeInfo(selectedFinalDataUrl);
+                showToast('تعذر التنظيف التلقائي، يمكنك إعادة المحاولة أو الحفظ بالأصلية', 'error');
+            } finally {
+                cleanLoading.classList.add('hidden');
+                cleanIdle.classList.remove('hidden');
+            }
+        }
+
+        function fileToDataUrl(file) {
+            return new Promise((resolve, reject) => {
+                const reader = new FileReader();
+                reader.onload = () => resolve(reader.result);
+                reader.onerror = reject;
+                reader.readAsDataURL(file);
+            });
+        }
+
+        function compressImage(dataUrl, maxWidth = 1200, quality = 0.82, preferredType = 'image/webp') {
+            return new Promise((resolve, reject) => {
+                const img = new Image();
+                img.onload = () => {
+                    let w = img.width;
+                    let h = img.height;
+                    if (w > maxWidth) {
+                        h = Math.round((h * maxWidth) / w);
+                        w = maxWidth;
+                    }
+                    const canvas = document.createElement('canvas');
+                    canvas.width = w;
+                    canvas.height = h;
+                    const ctx = canvas.getContext('2d');
+                    // Solid white background before drawing
+                    ctx.fillStyle = '#FFFFFF';
+                    ctx.fillRect(0, 0, w, h);
+                    ctx.drawImage(img, 0, 0, w, h);
+                    let out = canvas.toDataURL(preferredType, quality);
+                    // Fallback to JPEG if WebP unsupported
+                    if (!out.startsWith('data:image/webp') && preferredType === 'image/webp') {
+                        out = canvas.toDataURL('image/jpeg', quality);
+                    }
+                    resolve(out);
+                };
+                img.onerror = reject;
+                img.src = dataUrl;
+            });
+        }
+
+        function updateImageSizeInfo(dataUrl) {
+            if (!dataUrl) {
+                imgSizeInfo.textContent = '';
+                return;
+            }
+            const kb = Math.round((dataUrl.length * 3) / 4 / 1024);
+            imgSizeInfo.textContent = `الحجم بعد الضغط: ~${kb} KB`;
+        }
+
+        async function fetchWithRetry(url, options, retries = 3) {
+            let delay = 1000;
+            for (let i = 0; i < retries; i++) {
+                const res = await fetch(url, options);
+                if (res.ok) return res;
+                if (i < retries - 1) {
+                    await new Promise(r => setTimeout(r, delay));
+                    delay *= 2;
+                } else {
+                    throw new Error(`HTTP ${res.status}`);
+                }
+            }
+        }
+
+        // Live KaTeX Preview for Explanation
+        const explanationInput = document.getElementById('input-explanation');
+        function updateExplanationPreview() {
+            const val = explanationInput.value.trim();
+            const box = document.getElementById('preview-box');
+            const preview = document.getElementById('explanation-preview');
+            if (!val) {
+                box.classList.add('hidden');
+                return;
+            }
+            box.classList.remove('hidden');
+            preview.innerHTML = escapeHtml(val).replace(/\n/g, '<br>');
+            renderMathIn(preview);
+        }
+        explanationInput.addEventListener('input', updateExplanationPreview);
+
+        // ==================== ADD / EDIT / DELETE MISTAKE ====================
+        function resetForm() {
+            document.getElementById('mistake-form').reset();
+            try { keyInput.value = localStorage.getItem('gemini-key') || keyInput.value; } catch (e) {}
+            document.getElementById('edit-id').value = '';
+            document.getElementById('form-heading').textContent = 'إضافة خطأ جديد';
+            document.getElementById('save-btn-text').textContent = 'حفظ السؤال في بنك الأخطاء';
+            document.getElementById('btn-cancel-edit').classList.add('hidden');
+            document.getElementById('preview-box').classList.add('hidden');
+            compareBox.classList.add('hidden');
+            origPreviewWrap.classList.add('hidden');
+            cleanedPreviewWrap.classList.add('sm:col-span-2');
+            btnUseOriginal.classList.add('hidden');
+            btnUseCleaned.classList.add('hidden');
+            currentOriginalDataUrl = null;
+            currentCleanedDataUrl = null;
+            selectedFinalDataUrl = null;
+            usingCleanedImage = true;
+            imgSizeInfo.textContent = '';
+        }
+
+        document.getElementById('btn-cancel-edit').addEventListener('click', () => {
+            resetForm();
+            window.switchView('bank');
+        });
+
+        document.getElementById('mistake-form').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+
+            const questionText = questionInput.value.trim();
+            if (!selectedFinalDataUrl && !questionText) {
+                showToast('من فضلك ارفع صورة السؤال أولاً', 'error');
+                return;
+            }
+
+            const editId = document.getElementById('edit-id').value;
+            const data = {
+                subject: document.getElementById('input-subject').value,
+                questionText,
+                questionImage: !questionText || document.getElementById('input-keep-image').checked ? selectedFinalDataUrl : null,
+                mistakeReason: document.getElementById('input-reason').value.trim(),
+                correctAnswer: document.getElementById('input-answer').value.trim(),
+                explanation: document.getElementById('input-explanation').value.trim(),
+            };
+
+            try {
+                if (editId) {
+                    await updateMistake(editId, data);
+                    showToast('تم تحديث السؤال بنجاح ✓', 'success');
+                } else {
+                    await addMistake({
+                        ...data,
+                        status: 'review',
+                        
+                    });
+                    showToast('تم حفظ السؤال في بنك الأخطاء ✓', 'success');
+                }
+                resetForm();
+                window.switchView('bank');
+            } catch (err) {
+                console.error('Save error:', err);
+                showToast('حدث خطأ أثناء حفظ السؤال (تأكد من حجم الصورة)', 'error');
+            }
+        });
+
+        window.editMistake = function(id) {
+            const m = allMistakes.find(x => x.id === id);
+            if (!m) return;
+            resetForm();
+            document.getElementById('edit-id').value = m.id;
+            document.getElementById('input-subject').value = m.subject;
+            document.getElementById('input-reason').value = m.mistakeReason;
+            document.getElementById('input-answer').value = m.correctAnswer;
+            document.getElementById('input-explanation').value = m.explanation;
+            questionInput.value = m.questionText || '';
+            document.getElementById('input-keep-image').checked = !!m.questionImage;
+
+            if (m.questionImage) {
+                selectedFinalDataUrl = m.questionImage;
+                currentCleanedDataUrl = m.questionImage;
+                cleanedPreviewImg.src = m.questionImage;
+                activeImgLabel.innerHTML = '<i class="fa-solid fa-circle-check"></i> الصورة الحالية للسؤال';
+                compareBox.classList.remove('hidden');
+                updateImageSizeInfo(m.questionImage);
+            }
+
+            document.getElementById('form-heading').textContent = 'تعديل السؤال';
+            document.getElementById('save-btn-text').textContent = 'حفظ التعديلات';
+            document.getElementById('btn-cancel-edit').classList.remove('hidden');
+            updateExplanationPreview();
+            window.switchView('add');
+        };
+
+        window.deleteMistake = async function(id) {
+            
+            const confirmed = await customConfirm('حذف السؤال', 'هل أنت متأكد من حذف هذا السؤال نهائياً؟');
+            if (!confirmed) return;
+            try {
+                await removeMistake(id);
+                showToast('تم حذف السؤال', 'info');
+            } catch (err) {
+                showToast('تعذر حذف السؤال', 'error');
+            }
+        };
+
+        // ==================== PRACTICE MODE ====================
+        document.getElementById('practice-subject').addEventListener('change', buildPracticeQueue);
+        document.getElementById('practice-only-review').addEventListener('change', buildPracticeQueue);
+
+        function buildPracticeQueue(focusId = null) {
+            const subj = document.getElementById('practice-subject').value;
+            const onlyReview = document.getElementById('practice-only-review').checked;
+
+            practiceQueue = allMistakes.filter(m => {
+                const matchSubj = subj === 'الكل' || m.subject === subj;
+                const matchStatus = !onlyReview || m.status !== 'mastered';
+                return matchSubj && matchStatus;
+            });
+
+            if (focusId) {
+                const idx = practiceQueue.findIndex(m => m.id === focusId);
+                practiceIndex = idx >= 0 ? idx : 0;
+            } else {
+                practiceIndex = 0;
+            }
+            renderPracticeCard();
+        }
+
+        window.startPracticeWith = function(id) {
+            const m = allMistakes.find(x => x.id === id);
+            if (!m) return;
+            document.getElementById('practice-subject').value = 'الكل';
+            if (m.status === 'mastered') {
+                document.getElementById('practice-only-review').checked = false;
+            }
+            window.switchView('practice');
+            buildPracticeQueue(id);
+        };
+
+        function renderPracticeCard() {
+            const card = document.getElementById('practice-card');
+            const empty = document.getElementById('practice-empty');
+            const counter = document.getElementById('practice-counter');
+            const progress = document.getElementById('practice-progress');
+
+            if (practiceQueue.length === 0) {
+                card.classList.add('hidden');
+                empty.classList.remove('hidden');
+                counter.textContent = '0 / 0';
+                progress.style.width = '0%';
+                return;
+            }
+
+            if (practiceIndex >= practiceQueue.length) practiceIndex = practiceQueue.length - 1;
+            if (practiceIndex < 0) practiceIndex = 0;
+
+            card.classList.remove('hidden');
+            empty.classList.add('hidden');
+
+            const m = practiceQueue[practiceIndex];
+            counter.textContent = `${practiceIndex + 1} / ${practiceQueue.length}`;
+            progress.style.width = `${((practiceIndex + 1) / practiceQueue.length) * 100}%`;
+
+            document.getElementById('prac-subject-badge').textContent = m.subject;
+            const statusBadge = document.getElementById('prac-status-badge');
+            if (m.status === 'mastered') {
+                statusBadge.textContent = 'تم الإتقان ✓';
+                statusBadge.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-cyanGlow/15 text-cyanGlow border border-cyanGlow/30';
+            } else {
+                statusBadge.textContent = 'بحاجة لمراجعة';
+                statusBadge.className = 'px-3 py-1 rounded-lg text-xs font-bold bg-neonBlue/15 text-neonBlue border border-neonBlue/30';
+            }
+
+            const qText = document.getElementById('prac-question-text');
+            qText.textContent = m.questionText || '';
+            qText.classList.toggle('hidden', !m.questionText);
+            const qImg = document.getElementById('prac-question-img');
+            document.getElementById('prac-show-image').classList.toggle('hidden', !m.questionImage);
+            if (m.questionImage) {
+                qImg.src = m.questionImage;
+                qImg.onclick = () => window.openLightbox(m.questionImage);
+                document.getElementById('prac-image-wrap').classList.add('hidden');
+            } else {
+                document.getElementById('prac-image-wrap').classList.add('hidden');
+            }
+
+            const hintEl = document.getElementById('prac-hint-text');
+            hintEl.textContent = `سبب الغلطة: ${m.mistakeReason}`;
+            hintEl.classList.add('hidden');
+
+            // Hide reveal section initially
+            document.getElementById('prac-reveal-section').classList.add('hidden');
+            document.getElementById('btn-reveal-answer').classList.remove('hidden');
+
+            const ansEl = document.getElementById('prac-answer-text');
+            ansEl.innerHTML = escapeHtml(m.correctAnswer);
+
+            const expEl = document.getElementById('prac-explanation-text');
+            expEl.innerHTML = escapeHtml(m.explanation).replace(/\n/g, '<br>');
+
+            document.getElementById('prac-reason-text').textContent = m.mistakeReason;
+
+            document.getElementById('btn-prev-q').disabled = practiceIndex === 0;
+            document.getElementById('btn-next-q').disabled = practiceIndex === practiceQueue.length - 1;
+
+            renderMathIn(card);
+        }
+
+        document.getElementById('btn-show-hint').addEventListener('click', () => {
+            document.getElementById('prac-hint-text').classList.toggle('hidden');
+        });
+
+        document.getElementById('btn-reveal-answer').addEventListener('click', () => {
+            document.getElementById('btn-reveal-answer').classList.add('hidden');
+            const rev = document.getElementById('prac-reveal-section');
+            rev.classList.remove('hidden');
+            renderMathIn(rev);
+        });
+
+        document.getElementById('btn-prev-q').addEventListener('click', () => {
+            if (practiceIndex > 0) {
+                practiceIndex--;
+                renderPracticeCard();
+            }
+        });
+
+        document.getElementById('btn-next-q').addEventListener('click', () => {
+            if (practiceIndex < practiceQueue.length - 1) {
+                practiceIndex++;
+                renderPracticeCard();
+            }
+        });
+
+        async function updateMistakeStatus(newStatus) {
+            if (practiceQueue.length === 0) return;
+            const current = practiceQueue[practiceIndex];
+            try {
+                await updateMistake(current.id, {
+                    status: newStatus
+                });
+                showToast(newStatus === 'mastered' ? 'عاش! تم تحديد السؤال كـ "تم الإتقان" ✓' : 'تم الإبقاء عليه للمراجعة ↻', 'success');
+                if (practiceIndex < practiceQueue.length - 1) {
+                    practiceIndex++;
+                }
+                buildPracticeQueue(practiceQueue[practiceIndex]?.id);
+            } catch (err) {
+                showToast('حدث خطأ أثناء تحديث الحالة', 'error');
+            }
+        }
+
+        document.getElementById('btn-mark-mastered').addEventListener('click', () => updateMistakeStatus('mastered'));
+        document.getElementById('btn-mark-review').addEventListener('click', () => updateMistakeStatus('review'));
+    
+        openDb.then(async (d) => {
+            idb = d;
+            if (!idb) showToast('المتصفح مانع التخزين، الأسئلة هتتمسح لما تقفل الصفحة', 'error');
+            await refresh();
+        });
+    
+        const restoreInput = document.getElementById('restore-input');
+        document.getElementById('btn-backup').addEventListener('click', () => {
+            if (!allMistakes.length) return showToast('مفيش أسئلة تتحفظ لسه', 'error');
+            const a = document.createElement('a');
+            a.href = URL.createObjectURL(new Blob([JSON.stringify(allMistakes)], { type: 'application/json' }));
+            a.download = 'mistake-log-backup-' + new Date().toISOString().slice(0, 10) + '.json';
+            a.click();
+            setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+        });
+        document.getElementById('btn-restore').addEventListener('click', () => restoreInput.click());
+        restoreInput.addEventListener('change', async () => {
+            const file = restoreInput.files[0];
+            if (!file) return;
+            try {
+                const items = JSON.parse(await file.text());
+                // الملف لازم يكون نسخة من الموقع نفسه
+                const ok = Array.isArray(items) && items.every(m => /^[\w-]+$/.test(m.id) && typeof m.subject === 'string' && typeof m.createdAt === 'number' && (!m.questionImage || /^data:image\/[\w+.-]+;base64,[A-Za-z0-9+\/=]+$/.test(m.questionImage)));
+                if (!ok) throw new Error('bad file');
+                for (const item of items) await saveItem(item);
+                showToast('اترجع ' + items.length + ' سؤال', 'success');
+            } catch (e) {
+                showToast('الملف ده مش نسخة احتياطية سليمة', 'error');
+            }
+            restoreInput.value = '';
+        });
+    </script>
+</body>
+</html>
