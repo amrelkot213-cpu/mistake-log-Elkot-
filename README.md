@@ -1,1 +1,1 @@
-# mistake-log-Elkot-
+# study nova
